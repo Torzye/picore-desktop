@@ -733,7 +733,7 @@ export function Approval({ approval, onDecision, canAllow = true, queueIndex = 0
     local_desktop_task_access: 'Windows 桌面',
   }[approval.tool];
   const { firstTool, firstArgs, scope, target } = localControl ? approval.args : {};
-  const { availableDecisions, ...args } = approval.args;
+  const { availableDecisions, _scopeLabel, _risk, ...args } = approval.args || {};
   const details = Object.entries(localControl ? firstArgs || {} : args);
   const previewText = details
     .map(
@@ -745,15 +745,19 @@ export function Approval({ approval, onDecision, canAllow = true, queueIndex = 0
   const isSandboxedBash =
     approval.tool === 'bash' &&
     (approval.sandboxed || String(approval.args?.workspace || '').includes('sandbox-work'));
+  const isHighRisk = _risk === 'high';
   const toolLabel = toolName[localControl ? firstTool : approval.tool] || firstTool || approval.tool;
   const labels = {
     decline: '拒绝',
     cancel: '取消',
     accept: scope === 'observe' ? '允许本轮查看' : '允许一次',
+    acceptForTurn: '允许本轮',
     acceptForSession: '允许本会话',
   };
   const options = approval.options || ['accept', 'decline'];
-  const allowOptions = ['accept', 'acceptForSession'].filter((option) => options.includes(option));
+  const allowOptions = ['accept', 'acceptForTurn', 'acceptForSession'].filter((option) =>
+    options.includes(option),
+  );
   const primaryOption = allowOptions[0];
   async function choose(option) {
     if (option.startsWith('accept') && !canAllow) return;
@@ -763,15 +767,24 @@ export function Approval({ approval, onDecision, canAllow = true, queueIndex = 0
     finally { setPending(false); }
   }
   return (
-    <div className="approval approval-dock" role="region" aria-label="需要你的确认">
+    <div
+      className={'approval approval-dock' + (isHighRisk ? ' high-risk' : '')}
+      role="region"
+      aria-label="需要你的确认"
+    >
       <div className="approval-dock-head">
         <div className="approval-dock-title">
-          <span className="approval-badge" aria-hidden="true">
+          <span className={'approval-badge' + (isHighRisk ? ' danger' : '')} aria-hidden="true">
             <ShieldCheck size={15} />
           </span>
           <strong>{localControl ? `${localControl}需要你的确认` : '这一步需要你的确认'}</strong>
           <span className="approval-tool-pill">{toolLabel}</span>
           {isSandboxedBash && <span className="approval-env-pill">云端 bwrap 沙箱</span>}
+          {_scopeLabel && (
+            <span className={'approval-scope-pill' + (isHighRisk ? ' danger' : '')}>
+              {_scopeLabel}
+            </span>
+          )}
         </div>
         {queueTotal > 1 && (
           <span className="approval-queue-pill">

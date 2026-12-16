@@ -26,6 +26,8 @@ export class Runtime {
     this.bus.setMaxListeners(200);
     this.active = new Map();
     this.steerQueues = new Map();
+    this.turnGrants = new Map();
+    this.sessionGrants = new Map();
     this.contextSnapshots = new WeakMap();
     this.approvalWaiters = new Map();
     this.mcp = new MCPRegistry(store);
@@ -452,6 +454,25 @@ export class Runtime {
       });
     });
   }
+  hasGrant(turn, scopeKey) {
+    if (!scopeKey) return false;
+    return !!(
+      this.turnGrants.get(turn.id)?.has(scopeKey) ||
+      this.sessionGrants.get(turn.thread_id)?.has(scopeKey)
+    );
+  }
+  recordGrant(turn, scopeKey, decision) {
+    if (!scopeKey) return;
+    if (decision === 'acceptForTurn') {
+      const set = this.turnGrants.get(turn.id) || new Set();
+      set.add(scopeKey);
+      this.turnGrants.set(turn.id, set);
+    } else if (decision === 'acceptForSession') {
+      const set = this.sessionGrants.get(turn.thread_id) || new Set();
+      set.add(scopeKey);
+      this.sessionGrants.set(turn.thread_id, set);
+    }
+  }
   decide(workspace, approvalId, choice, answer = '') {
     const row = this.store.get(
       'SELECT * FROM approvals WHERE id=? AND workspace=?',
@@ -464,7 +485,11 @@ export class Runtime {
     if (!parse(row.options, ['accept', 'decline']).includes(decision)) throw Error('这项审批不提供该选项');
     const isAnswer = row.tool === 'ask_user' && decision === 'answer';
     const storedDecision = isAnswer ? 'answer:' + String(answer || '').trim().slice(0, 2000) : decision;
-    const allowed = decision === 'accept' || decision === 'acceptForSession' || isAnswer;
+    const allowed =
+      decision === 'accept' ||
+      decision === 'acceptForTurn' ||
+      decision === 'acceptForSession' ||
+      isAnswer;
     const turn = this.store.get('SELECT * FROM turns WHERE id=?', row.turn_id);
     if (['completed', 'failed', 'cancelled'].includes(turn.status)) throw Error('任务已经结束');
     this.store.run(
@@ -546,6 +571,7 @@ export class Runtime {
       );
       this.emit(turn, `turn.${status}`, { error: error.message });
     } finally {
+      this.turnGrants.delete(turn.id);
       const status = this.store.get('SELECT status FROM turns WHERE id=?', turn.id)?.status;
       if (status === 'completed' || status === 'cancelled') {
         try {

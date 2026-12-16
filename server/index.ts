@@ -577,7 +577,7 @@ export function createApp({
   });
   app.post('/api/approvals/:id', (req, res) => {
     const decision = req.body.decision ?? (typeof req.body.allow === 'boolean' ? (req.body.allow ? 'accept' : 'decline') : null);
-    if (!['accept', 'acceptForSession', 'decline', 'cancel', 'answer'].includes(decision)) throw Error('审批决定无效');
+    if (!['accept', 'acceptForTurn', 'acceptForSession', 'decline', 'cancel', 'answer'].includes(decision)) throw Error('审批决定无效');
     const approval = store.get(`SELECT a.tool,t.engine FROM approvals a JOIN turns t ON t.id=a.turn_id
       WHERE a.id=? AND a.workspace=? AND t.workspace=a.workspace`, req.params.id, req.workspace);
     if (decision === 'answer') {
@@ -587,7 +587,7 @@ export function createApp({
       runtime.decide(req.workspace, req.params.id, decision, answer);
       return res.json({ ok: true });
     }
-    if ((decision === 'accept' || decision === 'acceptForSession') && approval && (isHostedMcpTool(approval.tool) ||
+    if (['accept', 'acceptForTurn', 'acceptForSession'].includes(decision) && approval && (isHostedMcpTool(approval.tool) ||
         (approval.engine === 'pi' && (isExternalTool(approval.tool) || (approval.tool === 'bash' && !sandboxEnabled()))))) owner(req);
     runtime.decide(req.workspace, req.params.id, decision);
     res.json({ ok: true });

@@ -3053,3 +3053,25 @@ summary {
 .timeline-stage-text p:last-child {
   margin-bottom: 0;
 }
+
+.approval.high-risk {
+  border-color: color-mix(in srgb, #dc2626 42%, var(--strong-line));
+}
+.approval-badge.danger {
+  background: color-mix(in srgb, #dc2626 12%, transparent);
+  color: #dc2626;
+}
+.approval-scope-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  background: color-mix(in srgb, var(--accent) 9%, var(--panel));
+  color: var(--secondary);
+}
+.approval-scope-pill.danger {
+  background: color-mix(in srgb, #dc2626 11%, transparent);
+  color: #dc2626;
+}

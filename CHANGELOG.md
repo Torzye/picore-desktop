@@ -2,6 +2,13 @@
 
 All notable changes to **PiCore Desktop** will be documented in this file.
 
+## [v0.2.1] - 2026-12-16
+
+### Added & Improved
+- **三层作用域审批体系（`server/approval-scope.ts`）**：仿照 Antigravity 引入「**允许一次** / **允许本轮（`acceptForTurn`）** / **允许本会话（`acceptForSession`）**」三层授权机制。
+- **细粒度 Scope Key 自动放行**：按命令前缀（如 `bash:npm test`）、文件目录（如 `write:src/`）、MCP 服务与外部应用分别记录作用域白名单；本轮授权在任务结束后自动清空回收，轨迹面板记录 `approval.auto_granted` 审计节点。
+- **高危破坏性命令保护**：自动识别 `rm -rf`、`del /f`、`git push --force`、`git reset --hard`、`curl | sh` 等高危命令，底部审批卡亮红色高危警示且强制**仅限单次授权**（禁止加入本轮/本会话白名单）。
+
 ## [v0.2.0] - 2026-12-16
 
 ### Added & Improved

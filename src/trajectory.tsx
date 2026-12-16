@@ -21,6 +21,7 @@ const eventName = {
   'memory.extracted': '已提炼私有记忆',
   'approval.required': '请求审批',
   'approval.resolved': '审批处理完成',
+  'approval.auto_granted': '按授权范围自动放行',
   'privacy.redacted': '本地隐私脱敏',
 };
 const short = (v) => (typeof v === 'string' ? v : v == null ? '' : JSON.stringify(v));

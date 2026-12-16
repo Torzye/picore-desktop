@@ -3,6 +3,7 @@ import { turnModel } from './model-options.ts';
 import { piPermissionMode } from '../shared/pi-permissions.ts';
 import { installPlugin, installSkill, isPrivateMcpHost } from './customizations.ts';
 import { classifyTool } from './turn-events.ts';
+import { classifyApprovalScope } from './approval-scope.ts';
 import { isExternalTool, isIntegrationTool, isLocalControlTool } from '../shared/integrations.ts';
 import { readSharedSkill } from './shared-skills.ts';
 import { codingDirectory } from './artifact-files.ts';
@@ -304,11 +305,36 @@ export async function executeTool(runtime, turn, name, args, callId, signal) {
       allowed = !!localPermit;
       if (localPermit) signal = signal ? AbortSignal.any([localPermit.signal, signal]) : localPermit.signal;
     } else {
-      const approvalArgs = name === 'bash' ? { ...args, workspace: codingDirectory(store, turn) } : args;
-      const requestHash = isExternalTool(name)
-        ? hash(json([name, definition.authorization, args])).slice(0, 24)
-        : hash(json(approvalArgs)).slice(0, 12);
-      allowed = await runtime.approve(turn, `${effectId}:${requestHash}`, name, approvalArgs, signal);
+      const scope = classifyApprovalScope(name, args);
+      if (scope.risk !== 'high' && runtime.hasGrant(turn, scope.scopeKey)) {
+        allowed = true;
+        runtime.emit(turn, 'approval.auto_granted', {
+          tool: name,
+          scopeKey: scope.scopeKey,
+          scopeLabel: scope.scopeLabel,
+        });
+      } else {
+        const approvalArgs = {
+          ...(name === 'bash' ? { ...args, workspace: codingDirectory(store, turn) } : args),
+          _scopeLabel: scope.scopeLabel,
+          _risk: scope.risk,
+        };
+        const requestHash = isExternalTool(name)
+          ? hash(json([name, definition.authorization, args])).slice(0, 24)
+          : hash(json(approvalArgs)).slice(0, 12);
+        const decision = await runtime.approveChoice(
+          turn,
+          `${effectId}:${requestHash}`,
+          name,
+          approvalArgs,
+          signal,
+          scope.options,
+        );
+        allowed = ['accept', 'acceptForTurn', 'acceptForSession'].includes(decision);
+        if (decision === 'acceptForTurn' || decision === 'acceptForSession') {
+          runtime.recordGrant(turn, scope.scopeKey, decision);
+        }
+      }
     }
     signal?.throwIfAborted();
     if (!allowed)
