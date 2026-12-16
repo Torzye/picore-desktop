@@ -1,0 +1,333 @@
+.trajectory {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+}
+.workspace-v2 .chat.only-composer {
+  flex: 0 0 auto;
+}
+.chat.only-composer .chat-scroll {
+  display: none;
+}
+.trajectory-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 15px;
+  border-bottom: 1px solid var(--line);
+}
+.trajectory-switches {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.trajectory-switches button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.trajectory-switches button:hover {
+  background: var(--panel);
+  color: var(--ink);
+}
+.trajectory-switches button[aria-pressed='true'] {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+.trajectory-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 40%;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 5px 8px;
+  color: var(--muted);
+}
+.trajectory-search input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+}
+.trajectory-overview {
+  display: grid;
+  grid-template-columns: 27px minmax(0, 1fr);
+  gap: 6px;
+  padding: 6px 15px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.trajectory-lanes {
+  display: grid;
+  grid-auto-rows: 13px;
+}
+.trajectory-lanes > button {
+  text-align: left;
+  font-size: 10px;
+  color: var(--muted);
+}
+.trajectory-lanes > button[aria-pressed='true'] {
+  color: var(--accent);
+}
+.trajectory-canvas {
+  position: relative;
+  display: grid;
+  grid-auto-rows: 13px;
+  overflow: hidden;
+  cursor: crosshair;
+  user-select: none;
+  touch-action: pan-y;
+}
+.trajectory-canvas.panning {
+  cursor: grabbing;
+}
+.trajectory-canvas:focus-visible {
+  outline: 1px solid var(--accent);
+}
+.trajectory-strip {
+  position: relative;
+  height: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.trace-range {
+  position: absolute;
+  inset-block: 0;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-inline: 2px solid var(--accent);
+  pointer-events: none;
+}
+.trace-mark {
+  position: absolute;
+  top: 1px;
+  height: 7px;
+  min-width: 3px;
+  border-radius: 1px;
+  background: #638fdf;
+  cursor: inherit;
+}
+.trace-outside-range {
+  opacity: 0.3;
+}
+.trace-mark.context {
+  background: #399564;
+}
+.trace-mark:hover,
+.trace-mark:focus-visible {
+  outline: 1px solid var(--ink);
+  z-index: 1;
+}
+.trace-mark.model {
+  background: #9476b6;
+}
+.trace-mark.tool {
+  background: #d98638;
+}
+.trajectory-body {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex: 1;
+}
+.trajectory-ledger {
+  min-width: 0;
+  flex: 1;
+  overflow: auto;
+}
+.trajectory-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 11px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.trajectory-row:hover,
+.trajectory-row.active {
+  background: var(--hover);
+}
+.trajectory-row time,
+.trajectory-row small {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.trajectory-row strong {
+  font-weight: 540;
+  white-space: nowrap;
+  max-width: 24%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trajectory-row small {
+  margin-left: auto;
+}
+.trace-type {
+  flex-shrink: 0;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 10px;
+  background: var(--hover);
+  color: var(--secondary);
+}
+.trace-type.input {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+.trace-type.context {
+  background: #d9efe4;
+  color: #25664b;
+}
+.trace-type.model {
+  background: #ede4f7;
+  color: #664298;
+}
+.trace-type.tool {
+  background: #f9eadb;
+  color: #95510c;
+}
+.trace-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  flex: 1;
+  min-width: 0;
+}
+.trajectory-empty,
+.trajectory-older {
+  padding: 10px 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.trajectory-turn {
+  padding: 4px 11px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.trace-call-summary {
+  padding: 5px 11px 5px 81px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trace-result-arrow {
+  color: var(--muted);
+}
+.trace-inspector {
+  width: min(37%, 320px);
+  padding: 11px 13px;
+  overflow: auto;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+}
+.trace-inspector header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.trace-inspector h4 {
+  font-size: 12px;
+  margin: 12px 0 5px;
+}
+.trace-recall-sources {
+  padding-left: 1.2em;
+}
+.trace-recall-sources li + li {
+  margin-top: 12px;
+}
+.trace-recall-sources p {
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+.trace-inspector pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  border: 1px solid var(--line);
+  background: var(--app);
+  border-radius: 6px;
+  padding: 8px;
+  margin-top: 5px;
+}
+@media (max-width: 760px) {
+  .trajectory-body:has(.trace-inspector) .trajectory-ledger {
+    display: none;
+  }
+  .trace-inspector {
+    width: 100%;
+  }
+  .trajectory-row {
+    padding-inline: 7px;
+  }
+  .trace-preview {
+    min-width: 0;
+  }
+}
+.published-empty {
+  padding: 60px 14px;
+  display: grid;
+  place-items: center;
+  gap: 13px;
+  text-align: center;
+}
+.published-empty > span {
+  height: 45px;
+  width: 45px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-light);
+  color: var(--accent);
+  border-radius: 14px;
+}
+.published-empty h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+.published-empty p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.html-app-frame {
+  display: block;
+  width: 100%;
+  height: min(58dvh, 620px);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+}
+.published-view.published-web-app {
+  max-width: none;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 13px;
+}
+.published-web-app iframe {
+  flex: 1;
+  min-height: 0;
+}
+.modal-footer {
+  gap: 8px;
+}

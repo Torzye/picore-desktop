@@ -1,0 +1,7 @@
+node_modules
+dist
+.picore
+.env
+reference
+test-results
+.git

@@ -1,0 +1,92 @@
+{
+  "name": "picore-desktop",
+  "version": "0.1.0",
+  "description": "PiCore Desktop — Local-First Multi-Agent AI Workbench (Electron + TypeScript)",
+  "author": "PiCore Contributors",
+  "private": true,
+  "type": "module",
+  "main": "dist-desktop/main.mjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n server,web \"node --watch server/index.ts\" \"vite --host 0.0.0.0\"",
+    "build": "vite build",
+    "start": "node server/index.ts",
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "desktop:build": "node scripts/build-desktop.mjs",
+    "desktop:dev": "node scripts/build-desktop.mjs && electron .",
+    "desktop:pack": "node scripts/build-desktop.mjs && electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "online.torzye.picore",
+    "productName": "PiCore",
+    "npmRebuild": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-desktop/**/*",
+      "public/picore-tab-icon.png",
+      "package.json",
+      "!node_modules/playwright-core/**/*",
+      "!node_modules/playwright/**/*"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "icon": "public/picore-tab-icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "PiCore"
+    }
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.18.1-rc.1",
+    "@earendil-works/chord": "1.6.1",
+    "@earendil-works/pi-ai": "1.6.1",
+    "@earendil-works/pi-durable": "1.6.1",
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "@playwright/mcp": "0.0.86",
+    "better-sqlite3": "12.11.1",
+    "diff": "9.0.0",
+    "dotenv": "^17.2.3",
+    "express": "^5.1.0",
+    "fflate": "^0.8.3",
+    "koffi": "3.1.0",
+    "lucide-react": "^0.577.0",
+    "mem0ai": "3.3.1",
+    "pdfjs-dist": "^6.5.438",
+    "playwright": "1.65.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.18",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "concurrently": "^9.2.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.1",
+    "tailwindcss": "^4.1.18",
+    "typescript": "^7.0.2",
+    "vite": "^8.0.0"
+  }
+}

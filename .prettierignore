@@ -1,0 +1,6 @@
+node_modules
+dist
+.picore
+reference
+test-results
+package-lock.json

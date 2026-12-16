@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build & Release outputs
+dist/
+dist-desktop/
+release/
+
+# Local runtime data & secrets (NEVER commit!)
+.env
+.env.*
+!.env.example
+.picore/
+.picore-*/
+*.db
+*.db-wal
+*.db-shm
+secret.key
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+test-results/
+
+# Internal reference snapshots
+reference/

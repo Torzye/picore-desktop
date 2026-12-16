@@ -1,0 +1,207 @@
+.team-map-header {
+  flex: none;
+}
+.team-map-header > div {
+  flex: 1;
+  flex-wrap: wrap;
+}
+.team-map-header > div > span,
+.team-department header span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.team-map-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--app);
+}
+.team-map-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  background-image: radial-gradient(var(--strong-line) 1px, transparent 1px);
+}
+.team-map-viewport.dragging {
+  cursor: grabbing;
+}
+.team-map-world {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: max-content;
+  transform-origin: left top;
+}
+.team-map-departments {
+  display: flex;
+  align-items: flex-start;
+  gap: 30px;
+}
+.team-department {
+  padding: 16px;
+  min-width: 244px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.team-department header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 15px;
+}
+.team-department h2 {
+  max-width: 450px;
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 640;
+}
+.team-department-members {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.team-members-grid {
+  display: grid;
+  grid-template-rows: repeat(3, auto);
+  grid-auto-flow: column;
+  gap: 10px;
+}
+.team-chief-arrow {
+  color: var(--secondary);
+  flex: none;
+}
+.team-card {
+  width: 208px;
+  border: 1px solid var(--strong-line);
+  border-radius: 11px;
+  background: var(--raised);
+  box-shadow: 0 2px 5px #0001;
+}
+.team-card.targeted {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.team-card-profile {
+  display: flex;
+  width: 100%;
+  min-height: 68px;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  text-align: start;
+}
+.team-card-profile > span:last-child,
+.team-card footer > span,
+.team-card footer > span span:last-child {
+  min-width: 0;
+}
+.team-card-profile :is(strong, small),
+.team-card footer > span span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.team-card-profile strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.team-card-profile small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+.team-card footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-top: 1px solid var(--line);
+}
+.team-card footer > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.team-map-composer {
+  position: absolute;
+  inset: auto 50% 20px auto;
+  transform: translateX(50%);
+  width: min(580px, calc(100% - 270px));
+}
+.team-map-input,
+.team-map-zoom,
+.team-sent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--strong-line);
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: 0 3px 8px #0001;
+}
+.team-map-input {
+  position: relative;
+  padding: 7px;
+}
+.team-map-input input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 3px;
+  background: transparent;
+}
+.team-map-input > button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: white;
+}
+.team-map-input > button:disabled {
+  opacity: 0.38;
+}
+.team-map-composer > small {
+  display: block;
+  padding: 5px 7px 0;
+  color: var(--muted);
+  background: var(--app);
+  font-size: 11px;
+}
+.team-sent {
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+.team-sent button {
+  color: var(--accent);
+}
+.team-map-zoom {
+  position: absolute;
+  inset: auto 14px 17px auto;
+  gap: 2px;
+  padding: 2px 4px;
+  font-size: 12px;
+}
+@media (max-width: 760px) {
+  .team-map-composer {
+    bottom: 57px;
+    width: calc(100% - 28px);
+  }
+  .team-map-zoom {
+    bottom: 12px;
+  }
+}
