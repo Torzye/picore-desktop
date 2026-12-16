@@ -100,8 +100,18 @@ export function ModelPicker({ bot, thread, state, act, onSettings }) {
   };
   const current = selection.active;
   const connections = options?.api || [];
+  const visibleConnections = connections.filter(
+    (c) => c.configured || (current.engine === 'pi' && current.provider === c.id),
+  );
   const cli = options?.cli;
+  const showCodex = Boolean(
+    cli && ((cli.enabled && cli.installed) || current.engine === 'codex'),
+  );
   const external = options?.externalCli || [];
+  const visibleExternal = external.filter(
+    (source) => (source.runnable && source.enabled) || current.engine === source.id,
+  );
+  const hasAnySource = showCodex || visibleExternal.length > 0 || visibleConnections.length > 0;
   const selectedCli =
     choice?.engine === 'codex' ? cli : external.find((p) => p.id === choice?.engine);
   const cliChoice = isCliEngine(choice?.engine);
@@ -260,7 +270,7 @@ export function ModelPicker({ bot, thread, state, act, onSettings }) {
           <div className="model-popover-body">
             <nav aria-label="模型来源" className="engine-rail">
               <small>外部 CLI</small>
-              {cli ? (
+              {showCodex && (
                 <button
                   aria-label="Codex CLI"
                   className={choice.engine === 'codex' ? 'active' : ''}
@@ -270,14 +280,8 @@ export function ModelPicker({ bot, thread, state, act, onSettings }) {
                   <ProviderMark engine="codex" size={19} />
                   <span>Codex</span>
                 </button>
-              ) : (
-                <span className="muted">本机</span>
               )}
-              {external
-                .filter(
-                  (source) => (source.runnable && source.enabled) || current.engine === source.id,
-                )
-                .map((source) => {
+              {visibleExternal.map((source) => {
                   const meta = cliProviders[source.id];
                   return (
                     <button
@@ -307,7 +311,7 @@ export function ModelPicker({ bot, thread, state, act, onSettings }) {
               )}
               <hr />
               <small>直连 API</small>
-              {connections.map((c) => (
+              {visibleConnections.map((c) => (
                 <button
                   key={c.id}
                   aria-label={c.name}
@@ -461,7 +465,11 @@ export function ModelPicker({ bot, thread, state, act, onSettings }) {
                 </p>
               )}
               {choice.engine === 'unconfigured' ? (
-                <p className="model-notice">从左侧选择外部 CLI 或直连 API。</p>
+                <p className="model-notice">
+                  {hasAnySource
+                    ? '从左侧选择外部 CLI 或直连 API。'
+                    : '暂未连接任何模型来源，请点击左侧「+」添加外部 CLI 或配置直连 API。'}
+                </p>
               ) : (
                 <>
                   <label className="model-search">

@@ -2,6 +2,11 @@
 
 All notable changes to **PiCore Desktop** will be documented in this file.
 
+## [v0.2.5] - 2026-12-16
+
+### Fixed
+- **净化初次安装时的模型选择器列表**：未安装/未启用的外部 CLI（如 Codex）与尚未填写密钥的直连 API 占位项不再默认出现在模型选择器左侧栏；全新安装时仅保留「外部 CLI +」与「直连 API +」两个连接入口，配置完成后自动显示对应来源。
+
 ## [v0.2.4] - 2026-12-16
 
 ### Fixed
