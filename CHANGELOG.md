@@ -2,6 +2,11 @@
 
 All notable changes to **PiCore Desktop** will be documented in this file.
 
+## [v0.2.3] - 2026-12-16
+
+### Improved
+- **一体化无边框标题栏**：移除 Windows 默认双层顶栏，采用 Electron `titleBarStyle: 'hidden'` + `titleBarOverlay` 将最小化、窗口化、关闭按钮原生融合进「这台电脑」顶部栏最右侧，并将深色模式切换与设置按钮紧贴排列在最小化左侧，支持拖拽移动与双击最大化。
+
 ## [v0.2.2] - 2026-12-16
 
 ### Fixed

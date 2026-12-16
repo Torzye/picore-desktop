@@ -3075,3 +3075,15 @@ summary {
   background: color-mix(in srgb, #dc2626 11%, transparent);
   color: #dc2626;
 }
+
+/* Electron frameless integrated title bar */
+html.electron-app .window-bar {
+  -webkit-app-region: drag;
+  padding-right: 146px;
+  user-select: none;
+}
+html.electron-app .window-bar button,
+html.electron-app .window-bar a,
+html.electron-app .window-bar input {
+  -webkit-app-region: no-drag;
+}

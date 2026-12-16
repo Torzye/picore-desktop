@@ -1489,6 +1489,9 @@ function ChatMessageText({ content, collapsible }) {
   );
 }
 const publication = new URLSearchParams(location.search).get('published');
+if (navigator.userAgent.includes('Electron')) {
+  document.documentElement.classList.add('electron-app');
+}
 createRoot(document.getElementById('root')).render(
   publication ? <PublishedView publication={publication} /> : <App />,
 );

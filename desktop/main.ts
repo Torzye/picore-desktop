@@ -70,6 +70,12 @@ function createWindow(url: string) {
     title: 'PiCore',
     icon: winIcon,
     autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#00000000',
+      symbolColor: '#52525b',
+      height: 42,
+    },
     show: false,
     backgroundColor: '#f6f7f5',
     webPreferences: {
