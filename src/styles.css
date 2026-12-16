@@ -3077,10 +3077,12 @@ summary {
 }
 
 /* Electron frameless integrated title bar */
-html.electron-app .window-bar {
+html.electron-app .window-bar,
+html.electron-app .workspace-v2 .window-bar {
   -webkit-app-region: drag;
-  padding-right: 146px;
+  padding-right: 142px;
   user-select: none;
+  align-items: center;
 }
 html.electron-app .window-bar button,
 html.electron-app .window-bar a,

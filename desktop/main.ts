@@ -73,8 +73,8 @@ function createWindow(url: string) {
     titleBarStyle: 'hidden',
     titleBarOverlay: {
       color: '#00000000',
-      symbolColor: '#52525b',
-      height: 42,
+      symbolColor: '#71717a',
+      height: 28,
     },
     show: false,
     backgroundColor: '#f6f7f5',

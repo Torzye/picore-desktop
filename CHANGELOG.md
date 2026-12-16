@@ -2,6 +2,11 @@
 
 All notable changes to **PiCore Desktop** will be documented in this file.
 
+## [v0.2.4] - 2026-12-16
+
+### Fixed
+- **校准顶部标题栏窗口控制按钮高度与对齐**：将 Electron `titleBarOverlay.height` 精确匹配顶部栏内部高度（`28px`），使最小化、窗口化、关闭按钮与左侧深色模式、设置图标严格处于同一水平中线，且悬停热区完全收束在顶部栏边界内不再向下溢出。
+
 ## [v0.2.3] - 2026-12-16
 
 ### Improved
