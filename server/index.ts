@@ -738,10 +738,17 @@ export function createApp({
   app.patch('/api/memory-settings', (req, res) => {
     owner(req);
     if (req.workspace !== 'local') throw Error('请在宿主工作区管理 Mem0');
-    const { enabled } = req.body;
-    if (typeof enabled !== 'boolean') throw Error('Mem0 开关无效');
-    if (enabled && !runtime.mem0.configured) throw Error('请先填写宿主的 Mem0 模型配置');
-    store.setSetting(req.workspace, 'mem0Enabled', enabled);
+    const { enabled, config } = req.body || {};
+    if (config && typeof config === 'object') {
+      runtime.mem0.updateConfig(config);
+    }
+    if (typeof enabled === 'boolean') {
+      runtime.mem0.reload();
+      if (enabled && !runtime.mem0.configured) throw Error('请先完善 Mem0 提炼与向量模型配置');
+      store.setSetting(req.workspace, 'mem0Enabled', enabled);
+    } else if (!config) {
+      throw Error('Mem0 参数无效');
+    }
     runtime.change(req.workspace);
     res.json(runtime.mem0.status());
   });

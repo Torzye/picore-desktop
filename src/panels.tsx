@@ -891,9 +891,98 @@ export function MemoryEditor({ memory, scope, bots, onClose, onSave }) {
   );
 }
 
+const MEM0_EMBED_PRESETS = [
+  {
+    id: 'siliconflow',
+    label: '硅基流动',
+    url: 'https://api.siliconflow.cn/v1',
+    model: 'BAAI/bge-m3',
+    dimensions: 1024,
+  },
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    url: 'https://api.openai.com/v1',
+    model: 'text-embedding-3-small',
+    dimensions: 1536,
+  },
+  {
+    id: 'zhipu',
+    label: '智谱',
+    url: 'https://open.bigmodel.cn/api/paas/v4',
+    model: 'embedding-3',
+    dimensions: 2048,
+  },
+  {
+    id: 'ollama',
+    label: 'Ollama 本地',
+    url: 'http://127.0.0.1:11434/v1',
+    model: 'nomic-embed-text',
+    dimensions: 768,
+    local: true,
+  },
+  {
+    id: 'custom',
+    label: '自定义',
+    url: '',
+    model: '',
+    dimensions: 1024,
+  },
+];
+
 function MemorySettings({ state, act, owner, openArtifact }) {
   const { mem0 } = state;
   const [pending, setPending] = useState<any>(null);
+  const [editingMem0, setEditingMem0] = useState(false);
+  const [savedTip, setSavedTip] = useState('');
+  const [form, setForm] = useState<any>(() => {
+    const cfg = mem0?.config || {};
+    const preset = MEM0_EMBED_PRESETS.find((p) => p.id === (cfg.embedPreset || 'siliconflow')) || MEM0_EMBED_PRESETS[0];
+    return {
+      chatSource: cfg.chatSource || 'reuse',
+      chatConnectionId: cfg.chatConnectionId || mem0?.availableConnections?.[0]?.id || '',
+      chatModel: cfg.chatModel || '',
+      chatUrl: cfg.chatUrl || '',
+      chatKey: '',
+      embedPreset: cfg.embedPreset || preset.id,
+      embedUrl: cfg.embedUrl || preset.url,
+      embedModel: cfg.embedModel || preset.model,
+      embedDimensions: cfg.embedDimensions || preset.dimensions,
+      embedKey: '',
+    };
+  });
+
+  function openMem0Config() {
+    const cfg = mem0?.config || {};
+    const preset = MEM0_EMBED_PRESETS.find((p) => p.id === (cfg.embedPreset || 'siliconflow')) || MEM0_EMBED_PRESETS[0];
+    setForm({
+      chatSource: cfg.chatSource || 'reuse',
+      chatConnectionId: cfg.chatConnectionId || mem0?.availableConnections?.[0]?.id || '',
+      chatModel: cfg.chatModel || '',
+      chatUrl: cfg.chatUrl || '',
+      chatKey: '',
+      embedPreset: cfg.embedPreset || preset.id,
+      embedUrl: cfg.embedUrl || preset.url,
+      embedModel: cfg.embedModel || preset.model,
+      embedDimensions: cfg.embedDimensions || preset.dimensions,
+      embedKey: '',
+    });
+    setSavedTip('');
+    setEditingMem0((v) => !v);
+  }
+
+  function applyEmbedPreset(presetId: string) {
+    const p = MEM0_EMBED_PRESETS.find((item) => item.id === presetId);
+    if (!p) return;
+    setForm((prev) => ({
+      ...prev,
+      embedPreset: p.id,
+      embedUrl: p.id === 'custom' ? prev.embedUrl : p.url,
+      embedModel: p.id === 'custom' ? prev.embedModel : p.model,
+      embedDimensions: p.id === 'custom' ? prev.embedDimensions : p.dimensions,
+    }));
+  }
+
   async function update(key, url, body) {
     setPending(key);
     try {
@@ -902,24 +991,238 @@ function MemorySettings({ state, act, owner, openArtifact }) {
       setPending(null);
     }
   }
+
+  async function saveMem0Config(e) {
+    e.preventDefault();
+    setPending('mem0-config');
+    setSavedTip('');
+    try {
+      const ok = await act(() =>
+        api('/memory-settings', {
+          method: 'PATCH',
+          body: {
+            config: {
+              chatSource: form.chatSource,
+              chatConnectionId: form.chatConnectionId,
+              chatModel: form.chatModel,
+              chatUrl: form.chatUrl,
+              chatKey: form.chatKey,
+              embedPreset: form.embedPreset,
+              embedUrl: form.embedUrl,
+              embedModel: form.embedModel,
+              embedDimensions: Number(form.embedDimensions) || 1024,
+              embedKey: form.embedKey,
+            },
+          },
+        }),
+      );
+      if (ok) {
+        setSavedTip('配置已保存');
+        setForm((prev) => ({ ...prev, chatKey: '', embedKey: '' }));
+        setEditingMem0(false);
+      }
+    } finally {
+      setPending(null);
+    }
+  }
+
+  const conns = mem0?.availableConnections || [];
+  const isLocalEmbed = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])/i.test(form.embedUrl || '');
+
   return (
     <>
       <h3>记忆</h3>
       {mem0 && <div className="memory-settings-group">
         <div className="list-row">
           <div>
-            <strong>Mem0</strong>
-            <p>{mem0.configured ? (mem0.enabled ? '已启用' : '已停用') : '等待宿主配置模型和密钥'}</p>
+            <div className="mem0-title-row">
+              <strong>Mem0</strong>
+              {mem0.configured && (
+                <span className={'mem0-status-pill ' + (mem0.enabled ? 'active' : '')}>
+                  {mem0.enabled ? '语义召回中' : '已就绪'}
+                </span>
+              )}
+            </div>
+            <p>
+              {mem0.configured
+                ? (mem0.enabled
+                    ? `${mem0.embeddingModel || mem0.embedHost}${mem0.dimensions ? ` · ${mem0.dimensions} 维` : ''}`
+                    : '模型已配置，开启开关即可启用语义向量记忆')
+                : '配置提炼模型与向量模型后即可启用语义向量记忆'}
+            </p>
           </div>
-          <button type="button" role="switch" aria-label="启用 Mem0" aria-checked={mem0.enabled}
-            className={'switch ' + (mem0.enabled ? 'on' : '')}
-            disabled={!owner || !!pending || (!mem0.configured && !mem0.enabled)}
-            onClick={() => update('mem0', '/memory-settings', { enabled: !mem0.enabled })}><span /></button>
+          <div className="mem0-header-actions">
+            {owner && (
+              <button
+                type="button"
+                className="mem0-config-trigger"
+                onClick={openMem0Config}
+              >
+                {editingMem0 ? '收起' : '配置'}
+              </button>
+            )}
+            <button type="button" role="switch" aria-label="启用 Mem0" aria-checked={mem0.enabled}
+              className={'switch ' + (mem0.enabled ? 'on' : '')}
+              disabled={!owner || !!pending || (!mem0.configured && !mem0.enabled)}
+              onClick={() => update('mem0', '/memory-settings', { enabled: !mem0.enabled })}><span /></button>
+          </div>
         </div>
-        {mem0.configured && <dl className="memory-models">
+        {!editingMem0 && mem0.configured && <dl className="memory-models">
           <dt>提炼模型</dt><dd>{mem0.chatModel || mem0.chatHost} <small>{mem0.chatModel && mem0.chatHost}</small></dd>
           <dt>向量模型</dt><dd>{mem0.embeddingModel || mem0.embedHost} {mem0.dimensions && <small>· {mem0.dimensions} 维</small>}</dd>
         </dl>}
+        {editingMem0 && (
+          <form className="mem0-config-panel" onSubmit={saveMem0Config}>
+            <div className="mem0-section">
+              <div className="mem0-section-head">
+                <span className="mem0-section-title">提炼模型（Chat）</span>
+                <div className="mem0-segmented" role="tablist">
+                  <button
+                    type="button"
+                    className={form.chatSource === 'reuse' ? 'active' : ''}
+                    onClick={() => setForm((p) => ({ ...p, chatSource: 'reuse' }))}
+                  >
+                    复用直连 API
+                  </button>
+                  <button
+                    type="button"
+                    className={form.chatSource === 'custom' ? 'active' : ''}
+                    onClick={() => setForm((p) => ({ ...p, chatSource: 'custom' }))}
+                  >
+                    自定义
+                  </button>
+                </div>
+              </div>
+              {form.chatSource === 'reuse' ? (
+                conns.length > 0 ? (
+                  <label className="mem0-field">
+                    <span>选择已配置的直连 API</span>
+                    <select
+                      value={form.chatConnectionId}
+                      onChange={(e) => setForm((p) => ({ ...p, chatConnectionId: e.target.value }))}
+                    >
+                      {conns.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} · {c.model}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <p className="mem0-hint">
+                    当前尚未配置直连 API。你可以先前往左侧「直连 API」添加密钥，或切换为「自定义」填写。
+                  </p>
+                )
+              ) : (
+                <div className="mem0-grid">
+                  <label className="mem0-field">
+                    <span>Base URL</span>
+                    <input
+                      type="url"
+                      placeholder="https://api.deepseek.com/v1"
+                      value={form.chatUrl}
+                      onChange={(e) => setForm((p) => ({ ...p, chatUrl: e.target.value }))}
+                    />
+                  </label>
+                  <label className="mem0-field">
+                    <span>模型名称</span>
+                    <input
+                      type="text"
+                      placeholder="deepseek-chat"
+                      value={form.chatModel}
+                      onChange={(e) => setForm((p) => ({ ...p, chatModel: e.target.value }))}
+                    />
+                  </label>
+                  <label className="mem0-field mem0-field-full">
+                    <span>API Key</span>
+                    <input
+                      type="password"
+                      placeholder={mem0.config?.hasChatKey ? '已保存密钥（留空保持不变）' : 'sk-...'}
+                      value={form.chatKey}
+                      onChange={(e) => setForm((p) => ({ ...p, chatKey: e.target.value }))}
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+
+            <div className="mem0-section">
+              <div className="mem0-section-head">
+                <span className="mem0-section-title">向量模型（Embedding）</span>
+              </div>
+              <div className="mem0-preset-pills">
+                {MEM0_EMBED_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={'mem0-pill ' + (form.embedPreset === p.id ? 'active' : '')}
+                    onClick={() => applyEmbedPreset(p.id)}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <div className="mem0-grid">
+                <label className="mem0-field">
+                  <span>Base URL</span>
+                  <input
+                    type="url"
+                    placeholder="https://api.siliconflow.cn/v1"
+                    value={form.embedUrl}
+                    onChange={(e) => setForm((p) => ({ ...p, embedUrl: e.target.value }))}
+                  />
+                </label>
+                <label className="mem0-field">
+                  <span>向量维度</span>
+                  <input
+                    type="number"
+                    min={32}
+                    max={16384}
+                    placeholder="1024"
+                    value={form.embedDimensions}
+                    onChange={(e) => setForm((p) => ({ ...p, embedDimensions: e.target.value }))}
+                  />
+                </label>
+                <label className="mem0-field">
+                  <span>Embedding 模型</span>
+                  <input
+                    type="text"
+                    placeholder="BAAI/bge-m3"
+                    value={form.embedModel}
+                    onChange={(e) => setForm((p) => ({ ...p, embedModel: e.target.value }))}
+                  />
+                </label>
+                <label className="mem0-field">
+                  <span>API Key{isLocalEmbed ? '（本地可留空）' : ''}</span>
+                  <input
+                    type="password"
+                    placeholder={
+                      isLocalEmbed
+                        ? '本地 Ollama 无需填写'
+                        : mem0.config?.hasEmbedKey
+                          ? '已保存密钥（留空保持不变）'
+                          : 'sk-...'
+                    }
+                    value={form.embedKey}
+                    onChange={(e) => setForm((p) => ({ ...p, embedKey: e.target.value }))}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="mem0-config-footer">
+              <span className="mem0-saved-tip">{savedTip}</span>
+              <div className="mem0-footer-btns">
+                <button type="button" className="button ghost" onClick={() => setEditingMem0(false)}>
+                  取消
+                </button>
+                <button type="submit" className="button primary" disabled={pending === 'mem0-config'}>
+                  {pending === 'mem0-config' ? '保存中…' : '保存配置'}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
         <details className="memory-bot-controls">
           <summary>空闲时提炼私聊记忆 · {state.bots.filter((bot) => bot.memoryCapture).length} 个 Bot 已开启</summary>
           <p className="muted">{mem0.configured && mem0.enabled

@@ -2,6 +2,13 @@
 
 All notable changes to **PiCore Desktop** will be documented in this file.
 
+## [v0.2.7] - 2026-12-16
+
+### Added
+- **Mem0 语义向量记忆可视化配置面板**：在「设置 → 记忆」中为 Mem0 新增简约折叠式配置抽屉，不再依赖系统环境变量：
+  - **提炼模型（Chat）**：支持一键复用已在「直连 API」配置好的模型连接，也支持自定义 OpenAI 兼容接口。
+  - **向量模型（Embedding）**：内置硅基流动（`BAAI/bge-m3`）、OpenAI（`text-embedding-3-small`）、智谱（`embedding-3`）、Ollama 本地（`nomic-embed-text`）与自定义预设，保存后即时生效并落盘持久化。
+
 ## [v0.2.6] - 2026-12-16
 
 ### Fixed
