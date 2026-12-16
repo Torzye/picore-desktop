@@ -2,6 +2,16 @@
 
 All notable changes to **PiCore Desktop** will be documented in this file.
 
+## [v0.2.0] - 2026-12-16
+
+### Added & Improved
+- **多驱动统一事件归一化层（`server/turn-events.ts`）**：引入 Adapter 模式，将直连 API（`pi-driver`）、Codex App Server（`codex-driver`）与外部 CLI（Claude Code / DSH）返回的工具调用、任务规划与阶段正文统一映射为标准 `plan.updated`、`tool.start(category, summary)` 与分段 `content.snapshot` 事件。
+- **仿 Antigravity 交错式任务时间线 UI**：
+  - 顶部双胶囊控制栏：左侧「总耗时」折叠开关 + 右侧实时「`X/Y 步` 任务规划清单」胶囊（支持勾选完成 / 进行中 / 待办状态实时切换）。
+  - 连续工具调用自动按类别聚合成紧凑折叠行（如 `已探索文件、已执行命令、已编辑文件 >`），点开才看每条明细。
+  - 阶段性进度汇报正文自然穿插在工具组之间，子智能体 / 隐私脱敏 / 中途插话以独立里程碑摘要条呈现。
+  - 思维链（Reasoning）始终收纳在独立限高滚动暗盒（`max-height: 210px`）中，长任务绝不刷屏。
+
 ## [v0.1.0] - 2026-12-16
 
 ### Added

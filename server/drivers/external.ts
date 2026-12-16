@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { cliProviders } from '../../shared/cli-providers.ts';
 import { apiConnection, turnModel } from '../model-options.ts';
 import { apiPresets } from '../../shared/api-providers.ts';
+import { classifyTool, normalizePlanSteps } from '../turn-events.ts';
 import { createDshTextFilter, firstDshProtocolMarker } from '../../shared/dsh-protocol.ts';
 import { deliveryDirectory, outputDirectory } from '../artifact-files.ts';
 import { hash } from '../store.ts';
@@ -835,9 +836,14 @@ async function runDsh(runtime, turn, { cwd, signal, spec, command, apps }) {
       if (update?.sessionUpdate === 'tool_call' && typeof callId === 'string' &&
           typeof update.title === 'string') {
         calls.set(callId, update);
+        const { category, summary } = classifyTool(update.title, update.rawInput);
         runtime.emit(turn, 'tool.start', {
-          callId, name: update.title, args: update.rawInput,
+          callId, name: update.title, args: update.rawInput, category, summary,
         });
+        if (/^(todowrite|update_plan|write_todos)$/i.test(update.title)) {
+          const steps = normalizePlanSteps(update.rawInput);
+          if (steps.length) runtime.emit(turn, 'plan.updated', { steps });
+        }
       }
       if (update?.sessionUpdate === 'tool_call_update' && calls.has(callId) &&
           ['completed', 'failed'].includes(update.status)) {

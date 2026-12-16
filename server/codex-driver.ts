@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { availableTools, executeTool } from './tools.ts';
+import { classifyTool, normalizePlanSteps } from './turn-events.ts';
 import { hash } from './store.ts';
 import { cliPermission, codexSandbox } from '../shared/cli-permissions.ts';
 import { isHostedMcpTool } from '../shared/integrations.ts';
@@ -165,7 +166,20 @@ export async function runCodex(runtime, turn, signal, apps) {
           itemId: p.itemId,
           text: p.delta || '',
         });
-      if (msg.method === 'item/started') runtime.emit(turn, 'item.started', { item: p.item });
+      if (msg.method === 'turn/plan/updated' || msg.method === 'plan/updated') {
+        const steps = normalizePlanSteps(p.plan || p.steps || p);
+        if (steps.length) runtime.emit(turn, 'plan.updated', { steps });
+      }
+      if (msg.method === 'item/started') {
+        const item = p.item;
+        if (item && ['commandExecution', 'fileChange', 'mcpToolCall', 'webSearch'].includes(item.type)) {
+          const tName = item.tool || item.type;
+          const tArgs = item.arguments || { command: item.command, path: item.changes?.[0]?.path };
+          const { category, summary } = classifyTool(tName, tArgs);
+          runtime.emit(turn, 'tool.start', { callId: item.id, name: tName, args: tArgs, category, summary });
+        }
+        runtime.emit(turn, 'item.started', { item });
+      }
       if (msg.method === 'item/completed') {
         if (p.item?.type === 'agentMessage' && p.item.text) {
           answer = p.item.text;
@@ -173,6 +187,13 @@ export async function runCodex(runtime, turn, signal, apps) {
             streamKind: 'assistant_text',
             itemId: p.item.id,
             text: p.item.text,
+          });
+        }
+        if (p.item && ['commandExecution', 'fileChange', 'mcpToolCall', 'webSearch'].includes(p.item.type)) {
+          runtime.emit(turn, 'tool.end', {
+            callId: p.item.id,
+            name: p.item.tool || p.item.type,
+            result: { completed: p.item.status !== 'failed' },
           });
         }
         if (p.item?.type === 'contextCompaction') runtime.emit(turn, 'context.compacted', {});

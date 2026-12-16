@@ -110,8 +110,8 @@ export async function openPi(runtime, turn, recalled) {
           if (!tools.some(({ name }) => name === 'update_plan')) return;
           const saved = runtime.store.get('SELECT steps FROM turn_plans WHERE turn_id=?', turn.id);
           return saved
-            ? '这是本轮已保存的计划。结合已有工具回执继续，完成或调整步骤时更新计划。\n' + saved.steps
-            : '简单任务直接执行。需要协调多个实质步骤时，可先调查，再用 update_plan 记录计划；按实际进展更新。';
+            ? '这是本轮已保存的计划。结合已有工具回执继续，每完成一个阶段先用 update_plan 更新状态，并用 1–2 句简明中文向用户同步当前进展与下一步。\n' + saved.steps
+            : '简单问答直接回答。遇到需要 3 步以上实质操作的长任务时，先调用 update_plan 制定清晰的步骤清单，并在关键阶段之间用 1–2 句简明中文向用户同步进展，按实际进度及时更新计划状态。';
         }),
         section('subagents', () => {
           if (!tools.some(({ name }) => name === 'run_subagents')) return;

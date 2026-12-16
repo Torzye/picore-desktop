@@ -246,18 +246,48 @@ export function Empty({ icon: Icon = FileText, title, children }) {
     </div>
   );
 }
+const categoryActionLabel: Record<string, string> = {
+  explore: '已探索文件',
+  edit: '已编辑文件',
+  command: '已执行命令',
+  subagent: '已调用子智能体',
+  other: '已调用工具',
+};
+
+function inferToolCategory(name: string): string {
+  const n = String(name || '').toLowerCase();
+  if (/^(read|grep|glob|find|list|search|session_search|memory_search|team_list|shared_skill_read|background_browser_)/.test(n)) return 'explore';
+  if (/^(write|edit|artifact_create|app_create|memory_save|routine_create|skill_install|plugin_install)/.test(n)) return 'edit';
+  if (/^(bash|shell|exec|run|command|mcp_connect)/.test(n)) return 'command';
+  if (n.includes('subagent') || n.includes('delegate')) return 'subagent';
+  return 'other';
+}
+
+function formatDuration(sec: number): string {
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return s > 0 ? `${m}m ${s}s` : `${m}m`;
+}
+
 export function Process({ turn, events, onControl }) {
   const live = ['running', 'queued', 'waiting_approval'].includes(turn.status);
   const [open, setOpen] = useState(live),
+    [planOpen, setPlanOpen] = useState(live),
+    [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({}),
     [showReasoning, setShowReasoning] = useState(false),
     [clock, setClock] = useState(Date.now());
   const wasLive = useRef(live);
   useEffect(() => {
     if (wasLive.current && !live) {
       setOpen(false);
+      setPlanOpen(false);
       setShowReasoning(false);
     }
-    if (!wasLive.current && live) setOpen(true);
+    if (!wasLive.current && live) {
+      setOpen(true);
+      setPlanOpen(true);
+    }
     wasLive.current = live;
   }, [live]);
   useEffect(() => {
@@ -269,14 +299,21 @@ export function Process({ turn, events, onControl }) {
     1,
     Math.round(((turn.finished || clock) - (turn.started || turn.created)) / 1000),
   );
+
+  // Extract plan steps, reasoning blocks, and interleaved timeline blocks (tool groups, milestones, stage text)
   const reasoning = new Map<string, string>();
-  const actions: Array<{ id: number; text: string; detail?: string; done?: boolean }> = [];
+  const assistantByItem = new Map<string, { text: string; firstSeq: number }>();
   const endedCalls = new Set<string>();
-  for (const e of events) {
-    if (e.kind === 'tool.end' && e.payload?.callId) endedCalls.add(e.payload.callId);
-  }
+  let planSteps: Array<{ step: string; status: string }> = [];
+
   for (const e of events) {
     const p = e.payload || {};
+    if (e.kind === 'tool.end' && p.callId) endedCalls.add(p.callId);
+    if (e.kind === 'plan.updated' && Array.isArray(p.steps) && p.steps.length) {
+      planSteps = p.steps;
+    } else if (e.kind === 'tool.start' && p.name === 'update_plan' && Array.isArray(p.args?.plan)) {
+      planSteps = p.args.plan;
+    }
     if (
       (e.kind === 'content.delta' || e.kind === 'content.snapshot') &&
       p.streamKind === 'reasoning_text'
@@ -287,35 +324,100 @@ export function Process({ turn, events, onControl }) {
         e.kind === 'content.snapshot' ? p.text : (reasoning.get(key) || '') + p.text,
       );
     }
-    if (e.kind === 'tool.start') {
-      const label = toolName[p.name] || p.name;
-      const hint =
-        p.args?.title ||
-        p.args?.path ||
-        p.args?.slug ||
-        p.args?.name ||
-        (typeof p.args?.command === 'string' ? p.args.command.slice(0, 48) : '') ||
-        '';
-      actions.push({
-        id: e.seq,
-        text: label,
-        detail: hint ? String(hint) : undefined,
-        done: p.callId ? endedCalls.has(p.callId) : !live,
-      });
-    }
-    if (e.kind === 'status' && p.text) {
-      actions.push({ id: e.seq, text: p.text, done: true });
-    }
-    if (e.kind === 'privacy.redacted') {
-      actions.push({ id: e.seq, text: `本地隐私脱敏（已保护 ${p.count || 1} 处敏感信息）`, done: true });
-    }
-    if (e.kind === 'turn.steered') {
-      actions.push({ id: e.seq, text: '已接收用户中途插话，正在调整方向', done: true });
-    }
-    if (e.kind === 'context.compacted') {
-      actions.push({ id: e.seq, text: '已压缩模型上下文，聊天记录保留', done: true });
+    if (
+      (e.kind === 'content.delta' || e.kind === 'content.snapshot') &&
+      p.streamKind === 'assistant_text'
+    ) {
+      const key = String(p.itemId || 'answer');
+      const prev = assistantByItem.get(key);
+      const nextText = e.kind === 'content.snapshot' ? p.text : (prev?.text || '') + p.text;
+      assistantByItem.set(key, { text: nextText, firstSeq: prev ? prev.firstSeq : e.seq });
     }
   }
+
+  // Last assistant item is rendered as the main final reply bubble in main.tsx; earlier items are intermediate stage updates!
+  const assistantKeys = [...assistantByItem.keys()];
+  const finalAssistantKey = assistantKeys[assistantKeys.length - 1];
+
+  type TimelineItem =
+    | { kind: 'tools'; id: string; items: Array<{ id: number; name: string; label: string; category: string; detail?: string; done: boolean }> }
+    | { kind: 'milestone'; id: number; text: string; detail?: string }
+    | { kind: 'stage_text'; id: string; text: string };
+
+  const timeline: TimelineItem[] = [];
+  const emittedTextKeys = new Set<string>();
+
+  const pushTool = (e: any) => {
+    const p = e.payload || {};
+    if (p.name === 'update_plan') return; // Plan updates are shown in the dedicated Plan Checklist pill!
+    const category = p.category || inferToolCategory(p.name);
+    const detail =
+      p.summary ||
+      p.args?.title ||
+      p.args?.path ||
+      p.args?.slug ||
+      p.args?.name ||
+      (typeof p.args?.command === 'string' ? p.args.command.slice(0, 56) : '') ||
+      '';
+    const entry = {
+      id: e.seq,
+      name: p.name,
+      label: toolName[p.name] || p.name,
+      category,
+      detail: detail ? String(detail) : undefined,
+      done: p.callId ? endedCalls.has(p.callId) : !live,
+    };
+    const last = timeline[timeline.length - 1];
+    if (last && last.kind === 'tools') {
+      last.items.push(entry);
+    } else {
+      timeline.push({ kind: 'tools', id: `tg-${e.seq}`, items: [entry] });
+    }
+  };
+
+  for (const e of events) {
+    const p = e.payload || {};
+    if (e.kind === 'tool.start') {
+      pushTool(e);
+    } else if (e.kind === 'subagent.end') {
+      timeline.push({
+        kind: 'milestone',
+        id: e.seq,
+        text: `子智能体任务已完成${p.role ? ` · ${p.role}` : ''}`,
+      });
+    } else if (e.kind === 'privacy.redacted') {
+      timeline.push({
+        kind: 'milestone',
+        id: e.seq,
+        text: `本地隐私脱敏已保护 ${p.count || 1} 处敏感信息`,
+      });
+    } else if (e.kind === 'turn.steered') {
+      timeline.push({
+        kind: 'milestone',
+        id: e.seq,
+        text: '已接收用户中途插话，正在调整方向',
+      });
+    } else if (e.kind === 'context.compacted') {
+      timeline.push({
+        kind: 'milestone',
+        id: e.seq,
+        text: '已自动压缩历史上下文',
+      });
+    } else if (
+      (e.kind === 'content.snapshot' || e.kind === 'content.delta') &&
+      p.streamKind === 'assistant_text'
+    ) {
+      const key = String(p.itemId || 'answer');
+      if (key !== finalAssistantKey && !emittedTextKeys.has(key)) {
+        const text = (assistantByItem.get(key)?.text || '').trim();
+        if (text) {
+          emittedTextKeys.add(key);
+          timeline.push({ kind: 'stage_text', id: `st-${key}`, text });
+        }
+      }
+    }
+  }
+
   const reasoningBlocks = [...reasoning.values()].filter((v) => v && v.trim());
   const totalReasoningChars = reasoningBlocks.reduce((sum, s) => sum + s.length, 0);
   const latestReasoningLine = reasoningBlocks.length
@@ -325,46 +427,126 @@ export function Process({ turn, events, onControl }) {
         .filter((l) => l.trim())
         .slice(-1)[0] || ''
     : '';
-  const activeStep = [...actions].reverse().find((a) => !a.done) || actions[actions.length - 1];
+
+  const completedPlanCount = planSteps.filter((s) => s.status === 'completed').length;
+  const allPlanDone = planSteps.length > 0 && completedPlanCount === planSteps.length;
+
   const headingLabel = live
     ? turn.status === 'queued'
-      ? '排队等待上一轮结束'
+      ? '排队等待中'
       : turn.status === 'waiting_approval'
-        ? `等待你的确认 · ${seconds}s`
-        : activeStep
-          ? `${activeStep.text} · ${seconds}s`
-          : `正在思考 · ${seconds}s`
-    : actions.length > 0
-      ? `已完成 ${actions.length} 个步骤 · 用时 ${seconds} 秒`
-      : `思考完成 · 用时 ${seconds} 秒`;
+        ? `等待确认 · ${formatDuration(seconds)}`
+        : `总耗时 ${formatDuration(seconds)}`
+    : `总耗时 ${formatDuration(seconds)}`;
+
+  const hasStageText = timeline.some((item) => item.kind === 'stage_text');
 
   return (
-    <div className={`process ${live ? 'live' : ''}`}>
-      <button className="process-heading" onClick={() => setOpen(!open)} aria-expanded={open}>
-        {live ? (
-          <LoaderCircle size={14} className="spin" />
-        ) : turn.status === 'completed' ? (
-          <Check size={14} />
-        ) : (
-          <Square size={12} />
-        )}
-        <span>{headingLabel}</span>
-        {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-      </button>
-      {open && (
-        <div className="process-body">
-          {actions.length > 0 && (
-            <div className="process-steps">
-              {actions.map((a) => (
-                <div className={'process-action' + (a.done ? ' done' : ' running')} key={a.id}>
-                  <span className="step-dot" />
-                  <span className="step-label">{a.text}</span>
-                  {a.detail && <code className="step-detail">{a.detail}</code>}
-                </div>
-              ))}
-            </div>
+    <div className={`process ag-timeline ${live ? 'live' : ''}`}>
+      <div className="timeline-topbar">
+        <button className="process-heading" onClick={() => setOpen(!open)} aria-expanded={open}>
+          {live ? (
+            <LoaderCircle size={14} className="spin" />
+          ) : turn.status === 'completed' ? (
+            <Check size={14} />
+          ) : (
+            <Square size={12} />
           )}
-          {totalReasoningChars > 0 && (
+          <span>{headingLabel}</span>
+          {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+        </button>
+
+        {planSteps.length > 0 && (
+          <button
+            type="button"
+            className={'plan-pill' + (allPlanDone ? ' done' : '') + (planOpen ? ' active' : '')}
+            aria-expanded={planOpen}
+            onClick={() => setPlanOpen((v) => !v)}
+          >
+            {allPlanDone ? (
+              <Check size={12} />
+            ) : (
+              <LoaderCircle size={12} className={live ? 'spin' : ''} />
+            )}
+            <span>
+              {completedPlanCount}/{planSteps.length} 步
+            </span>
+          </button>
+        )}
+      </div>
+
+      {planSteps.length > 0 && planOpen && (
+        <div className="timeline-plan-card" role="region" aria-label="任务规划清单">
+          {planSteps.map((s, idx) => (
+            <div className={`plan-step-row ${s.status}`} key={idx}>
+              <span className="plan-step-icon" aria-hidden="true">
+                {s.status === 'completed' ? (
+                  <Check size={12} />
+                ) : s.status === 'in_progress' ? (
+                  <i className="plan-active-bars" />
+                ) : (
+                  <i className="plan-pending-ring" />
+                )}
+              </span>
+              <span className="plan-step-text">{s.step}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {(open || hasStageText) && (
+        <div className="timeline-stream">
+          {timeline.map((block) => {
+            if (block.kind === 'stage_text') {
+              return (
+                <div className="timeline-stage-text" key={block.id}>
+                  <Markdown>{block.text}</Markdown>
+                </div>
+              );
+            }
+            if (!open) return null;
+            if (block.kind === 'milestone') {
+              return (
+                <div className="timeline-milestone" key={block.id}>
+                  <span>{block.text}</span>
+                </div>
+              );
+            }
+            const cats = [...new Set(block.items.map((it) => it.category))];
+            const summaryTitle = cats.map((c) => categoryActionLabel[c] || '已调用工具').join('、');
+            const isGroupOpen = !!expandedGroups[block.id];
+            const hasRunning = block.items.some((it) => !it.done);
+            return (
+              <div className="timeline-tool-group" key={block.id}>
+                <button
+                  type="button"
+                  className="timeline-tool-summary"
+                  aria-expanded={isGroupOpen}
+                  onClick={() =>
+                    setExpandedGroups((prev) => ({ ...prev, [block.id]: !prev[block.id] }))
+                  }
+                >
+                  {hasRunning && <LoaderCircle size={12} className="spin" />}
+                  <span>{summaryTitle}</span>
+                  <small className="timeline-group-count">({block.items.length})</small>
+                  {isGroupOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                </button>
+                {isGroupOpen && (
+                  <div className="process-steps">
+                    {block.items.map((a) => (
+                      <div className={'process-action' + (a.done ? ' done' : ' running')} key={a.id}>
+                        <span className="step-dot" />
+                        <span className="step-label">{a.label}</span>
+                        {a.detail && <code className="step-detail">{a.detail}</code>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {open && totalReasoningChars > 0 && (
             <div className="reasoning-drawer">
               <button
                 type="button"
@@ -395,12 +577,13 @@ export function Process({ turn, events, onControl }) {
               )}
             </div>
           )}
-          {!actions.length && !totalReasoningChars && <p className="process-wait">正在等待引擎返回进度…</p>}
-          <div className="process-meta">
-            {engineName[turn.engine]} · {statusName[turn.status]}
-          </div>
+
+          {open && !timeline.length && !totalReasoningChars && (
+            <p className="process-wait">正在等待引擎返回进度…</p>
+          )}
         </div>
       )}
+
       {['failed', 'paused', 'interrupted'].includes(turn.status) && (
         <div className="run-error">
           <span>{turn.error || statusName[turn.status]}</span>

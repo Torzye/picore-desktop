@@ -2,6 +2,7 @@ import { id, now, json, parse, hash } from './store.ts';
 import { turnModel } from './model-options.ts';
 import { piPermissionMode } from '../shared/pi-permissions.ts';
 import { installPlugin, installSkill, isPrivateMcpHost } from './customizations.ts';
+import { classifyTool } from './turn-events.ts';
 import { isExternalTool, isIntegrationTool, isLocalControlTool } from '../shared/integrations.ts';
 import { readSharedSkill } from './shared-skills.ts';
 import { codingDirectory } from './artifact-files.ts';
@@ -290,7 +291,8 @@ export async function executeTool(runtime, turn, name, args, callId, signal) {
     throw Error('请提供应用名称和完整的 HTML 页面');
   const policy = toolPermission(store, turn, bot, name);
   let localPermit;
-  runtime.emit(turn, 'tool.start', { name, args, callId });
+  const { category, summary } = classifyTool(name, args);
+  runtime.emit(turn, 'tool.start', { name, args, callId, category, summary });
   if (policy === 'deny')
     return runtime.toolResult(turn, effectId, name, {
       error: '此 Bot 无权使用该工具，请尝试其他方案。',
@@ -411,6 +413,7 @@ export async function executeTool(runtime, turn, name, args, callId, signal) {
         turn.id,
         json(plan),
       );
+      runtime.emit(turn, 'plan.updated', { steps: plan });
       return runtime.toolResult(turn, effectId, name, { saved: true, plan });
     });
   }
