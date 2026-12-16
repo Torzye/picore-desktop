@@ -1,6 +1,5 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { chromium } from 'playwright';
 import { outputDirectory } from './artifact-files.ts';
 import { openBrowserProxy, publicAddress } from './browser-network.ts';
 
@@ -52,6 +51,7 @@ export class BackgroundBrowser {
         args: ['--force-webrtc-ip-handling-policy=disable_non_proxied_udp'],
       };
       try {
+        const { chromium } = await import('playwright');
         let browser;
         if (process.env.PICORE_BROWSER_BIN) {
           browser = await chromium.launch({ ...options, executablePath: process.env.PICORE_BROWSER_BIN });

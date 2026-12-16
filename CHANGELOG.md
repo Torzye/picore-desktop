@@ -2,6 +2,11 @@
 
 All notable changes to **PiCore Desktop** will be documented in this file.
 
+## [v0.2.2] - 2026-12-16
+
+### Fixed
+- **修复桌面版启动时 `Cannot find package 'playwright'` 崩溃**：将 `server/background-browser.ts` 中的 `playwright` 改为按需动态加载（lazy import），启动速度更快且不再因未打包浏览器依赖而闪退。
+
 ## [v0.2.1] - 2026-12-16
 
 ### Added & Improved
