@@ -3,6 +3,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import { randomUUID } from 'node:crypto';
+import { resolveNodeBinary } from '../node-runtime.ts';
 
 const onWindows = process.platform === 'win32';
 
@@ -11,7 +12,7 @@ export function locateEngine(spec, additionalDirectories = []) {
   if (override) {
     if (!path.isAbsolute(override) || !fs.statSync(override, { throwIfNoEntry: false })?.isFile())
       return null;
-    if (/\.[mc]?js$/i.test(override)) return { binary: process.execPath, prefix: [override] };
+    if (/\.[mc]?js$/i.test(override)) return { binary: resolveNodeBinary(), prefix: [override] };
     if (!onWindows || /\.exe$/i.test(override)) return { binary: override, prefix: [] };
     return null;
   }
@@ -39,7 +40,7 @@ export function locateEngine(spec, additionalDirectories = []) {
             const script = path.resolve(root, bin);
             if (!script.startsWith(root + path.sep) || !fs.statSync(script).isFile()) continue;
             if (/\.exe$/i.test(script)) return { binary: script, prefix: [] };
-            if (/\.[mc]?js$/i.test(script)) return { binary: process.execPath, prefix: [script] };
+            if (/\.[mc]?js$/i.test(script)) return { binary: resolveNodeBinary(), prefix: [script] };
           }
         } catch {}
       }

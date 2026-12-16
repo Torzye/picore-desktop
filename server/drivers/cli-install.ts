@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { nodeSpawnEnv, resolveNodeBinary, resolveNpmCli } from '../node-runtime.ts';
 
 const exec = promisify(execFile);
 const windows = process.platform === 'win32';
@@ -82,20 +83,16 @@ function commandForPackage(prefix, pkg, name) {
     target.startsWith(folder + path.sep) &&
     fs.statSync(target, { throwIfNoEntry: false })?.isFile()
   ) {
-    if (/\.[mc]?js$/i.test(target)) return { binary: process.execPath, prefix: [target] };
+    if (/\.[mc]?js$/i.test(target)) return { binary: resolveNodeBinary(), prefix: [target] };
     if (!windows || /\.exe$/i.test(target)) return { binary: target, prefix: [] };
   }
   throw Error('未在厂商安装包中找到 CLI 入口');
 }
 
 async function npmInstall(root, id, name) {
-  const npm = [
-    process.env.PICORE_NPM_CLI,
-    path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-    path.resolve(path.dirname(process.execPath), '../lib/node_modules/npm/bin/npm-cli.js'),
-    '/usr/share/nodejs/npm/bin/npm-cli.js',
-  ].find((candidate) => candidate && path.isAbsolute(candidate) && fs.existsSync(candidate));
-  if (!npm) throw Error('宿主 npm 不可用，无法自动安装此引擎');
+  const npm = resolveNpmCli();
+  if (!npm) throw Error('宿主 npm 不可用，请先在本机安装 Node.js（含 npm）后重试');
+  const nodeBin = resolveNodeBinary();
   const pkg = npmInstallers[id];
   const prefix = fs.mkdtempSync(path.join(root, 'release-'));
   const timeout = id === 'dsh' ? 20 * 60_000 : 4 * 60_000;
@@ -111,7 +108,7 @@ async function npmInstall(root, id, name) {
     : [pkg + '@latest'];
   try {
     await exec(
-      process.execPath,
+      nodeBin,
       [
         npm,
         'install',
@@ -132,7 +129,7 @@ async function npmInstall(root, id, name) {
       ],
       {
         cwd: prefix,
-        env: installerEnvironment(),
+        env: nodeSpawnEnv(nodeBin, installerEnvironment()),
         windowsHide: true,
         timeout,
         maxBuffer: 1048576,

@@ -2,6 +2,11 @@
 
 All notable changes to **PiCore Desktop** will be documented in this file.
 
+## [v0.2.6] - 2026-12-16
+
+### Fixed
+- **修复桌面版一键安装外部 CLI 提示「宿主 npm 不可用」**：新增 `server/node-runtime.ts`，在 Electron 打包环境下自动定位宿主真实的 `node.exe` 与 `npm-cli.js`（兼容标准安装、NVM、Scoop 与 `PATH`），彻底修复 Codex、DeepSeek Harness (DSH)、Claude Code 等 CLI 一键安装与 JS 入口启动问题。
+
 ## [v0.2.5] - 2026-12-16
 
 ### Fixed

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import readline from 'node:readline';
+import { nodeSpawnEnv, resolveNodeBinary, resolveNpmCli } from './node-runtime.ts';
 
 const exec = promisify(execFile);
 const npmPackage = '@openai/codex';
@@ -351,16 +352,12 @@ export function createCliManager(store) {
     const base = path.join(store.directory, 'engines', 'codex');
     fs.mkdirSync(base, { recursive: true });
     const prefix = fs.mkdtempSync(path.join(base, version + '-'));
-    const npmCli = [
-      process.env.PICORE_NPM_CLI,
-      path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-      path.resolve(path.dirname(process.execPath), '../lib/node_modules/npm/bin/npm-cli.js'),
-      '/usr/share/nodejs/npm/bin/npm-cli.js',
-    ].find((p) => p && fs.existsSync(p));
-    if (!npmCli) throw Error('找不到宿主 npm，请通过 PICORE_NPM_CLI 指定 npm-cli.js');
+    const npmCli = resolveNpmCli();
+    if (!npmCli) throw Error('找不到宿主 npm，请先安装 Node.js（含 npm）或通过 PICORE_NPM_CLI 指定 npm-cli.js');
+    const nodeBin = resolveNodeBinary();
     try {
       await exec(
-        process.execPath,
+        nodeBin,
         [
           npmCli,
           'install',
@@ -373,7 +370,13 @@ export function createCliManager(store) {
           'https://registry.npmjs.org',
           npmPackage + '@' + version,
         ],
-        { cwd: prefix, windowsHide: true, timeout: 180000, maxBuffer: 1024 * 1024 },
+        {
+          cwd: prefix,
+          env: nodeSpawnEnv(nodeBin),
+          windowsHide: true,
+          timeout: 180000,
+          maxBuffer: 1024 * 1024,
+        },
       );
     } catch {
       throw Error('Codex 下载或安装失败，请检查宿主到 npm 的连接后重试');
